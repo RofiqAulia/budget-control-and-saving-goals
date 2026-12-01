@@ -119,47 +119,126 @@ class ReportService
     }
 
     /**
-     * Budget vs actual spending for a period.
+     * Budget vs actual spending for a period, grouped by expense group.
      *
-     * @return array{rows: array<int, array<string, mixed>>, total_budget: float, total_spent: float}
+     * A limit can live on the group or on its sub-categories:
+     *  - group limit set        -> that is the envelope, sub-limits are allocations inside it
+     *  - only sub-limits set    -> the group limit is derived from their sum
+     *  - neither                -> the group is unbudgeted (still listed, so it can be set inline)
+     *
+     * `rows` only carries groups that actually have a limit, so the dashboard and
+     * the Telegram summary keep their existing "budgeted groups only" behaviour.
+     * `groups` carries every expense group, which is what the budgeting page renders.
+     *
+     * @return array{rows: array<int, array<string, mixed>>, groups: array<int, array<string, mixed>>, total_budget: float, total_spent: float}
      */
     public function budgetOverview(string $period): array
     {
-        $spentByGroup = DB::table('transactions as t')
-            ->leftJoin('categories as c', 'c.id', '=', 't.category_id')
-            ->where('t.user_id', $this->userId)
-            ->where('t.type', 'expense')
-            ->where('t.date', '>=', Carbon::parse($period.'-01')->toDateString())
-            ->where('t.date', '<=', Carbon::parse($period.'-01')->endOfMonth()->toDateString())
-            ->selectRaw('COALESCE(c.parent_id, c.id) as group_id, SUM(t.amount) as total')
-            ->groupBy('group_id')
-            ->pluck('total', 'group_id');
+        $start = Carbon::parse($period.'-01');
+        $end = $start->copy()->endOfMonth();
+
+        // Spend is keyed by the exact category on the transaction; group rows add up their children.
+        $spentByCategory = DB::table('transactions')
+            ->where('user_id', $this->userId)
+            ->where('type', 'expense')
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->groupBy('category_id')
+            ->selectRaw('category_id, SUM(amount) as total')
+            ->pluck('total', 'category_id');
 
         $budgets = Budget::forUser($this->userId)
             ->forPeriod($period)
-            ->with('category')
             ->get()
-            ->sortBy(fn (Budget $b) => $b->category?->sort_order ?? 999);
+            ->keyBy('category_id');
 
-        $rows = $budgets->map(function (Budget $budget) use ($spentByGroup) {
-            $spent = (float) ($spentByGroup[$budget->category_id] ?? 0);
-            $amount = (float) $budget->amount;
+        $groups = Category::forUser($this->userId)
+            ->ofType('expense')
+            ->roots()
+            ->with(['children' => fn ($query) => $query->orderBy('sort_order')])
+            ->orderBy('sort_order')
+            ->get();
 
-            return [
-                'budget' => $budget,
-                'category' => $budget->category,
-                'amount' => $amount,
-                'spent' => $spent,
-                'remaining' => $amount - $spent,
-                'percent' => $amount > 0 ? round(($spent / $amount) * 100, 1) : 0.0,
-                'over' => $spent > $amount,
-            ];
-        })->values()->all();
+        $all = [];
+        $budgeted = [];
+
+        foreach ($groups as $group) {
+            $groupSpent = (float) ($spentByCategory[$group->id] ?? 0);
+            $childRows = [];
+            $childLimitSum = 0.0;
+            $budgetedChildSpent = 0.0;
+            $childBudgetCount = 0;
+
+            foreach ($group->children as $child) {
+                $childSpent = (float) ($spentByCategory[$child->id] ?? 0);
+                $groupSpent += $childSpent;
+
+                $childBudget = $budgets->get($child->id);
+                $childLimit = $childBudget ? (float) $childBudget->amount : null;
+
+                if ($childLimit !== null) {
+                    $childLimitSum += $childLimit;
+                    $budgetedChildSpent += $childSpent;
+                    $childBudgetCount++;
+                }
+
+                $childRows[] = $this->budgetRow($child, $childBudget, $childLimit, $childSpent);
+            }
+
+            $groupBudget = $budgets->get($group->id);
+            $derived = false;
+
+            if ($groupBudget) {
+                $limit = (float) $groupBudget->amount;
+                $rowSpent = $groupSpent;
+            } elseif ($childBudgetCount > 0) {
+                // No envelope of its own: the plan is whatever the sub-limits add up to.
+                $limit = $childLimitSum;
+                $rowSpent = $budgetedChildSpent;
+                $derived = true;
+            } else {
+                $limit = null;
+                $rowSpent = $groupSpent;
+            }
+
+            $row = $this->budgetRow($group, $groupBudget, $limit, $rowSpent, $derived);
+            $row['children'] = $childRows;
+            $row['child_budget_count'] = $childBudgetCount;
+            $row['child_limit_sum'] = $childLimitSum;
+            // Sub-limits promise more than the group envelope actually holds.
+            $row['over_allocated'] = $groupBudget !== null && $childBudgetCount > 0 && $childLimitSum > $limit;
+
+            $all[] = $row;
+
+            if ($limit !== null) {
+                $budgeted[] = $row;
+            }
+        }
 
         return [
-            'rows' => $rows,
-            'total_budget' => array_sum(array_column($rows, 'amount')),
-            'total_spent' => array_sum(array_column($rows, 'spent')),
+            'rows' => $budgeted,
+            'groups' => $all,
+            'total_budget' => array_sum(array_column($budgeted, 'amount')),
+            'total_spent' => array_sum(array_column($budgeted, 'spent')),
+        ];
+    }
+
+    /**
+     * One budget line. `amount` stays null when nothing is planned, so the page can
+     * tell "no limit yet" apart from "a limit of zero".
+     *
+     * @return array<string, mixed>
+     */
+    private function budgetRow(?Category $category, ?Budget $budget, ?float $amount, float $spent, bool $derived = false): array
+    {
+        return [
+            'budget' => $budget,
+            'category' => $category,
+            'amount' => $amount,
+            'spent' => $spent,
+            'remaining' => $amount !== null ? $amount - $spent : null,
+            'percent' => $amount !== null && $amount > 0 ? round(($spent / $amount) * 100, 1) : 0.0,
+            'over' => $amount !== null && $spent > $amount,
+            'derived' => $derived,
         ];
     }
 

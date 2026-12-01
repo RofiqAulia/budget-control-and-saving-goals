@@ -39,25 +39,41 @@ class BudgetController extends Controller
         return view('budgets.index', [
             'period' => $period,
             'overview' => $report->budgetOverview($period),
-            'unbudgeted' => $report->unbudgetedGroups($period),
             'groups' => Category::forUser($request->user()->id)->ofType('expense')->roots()->orderBy('sort_order')->get(),
             'topCategories' => $topCategories,
         ]);
     }
 
+    /**
+     * Upserts the limit for one category (group or sub-category). A blank amount
+     * clears the limit instead, which is how the inline field removes a budget.
+     */
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'period' => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
-            'amount' => ['required', 'string', 'max:30'],
+            'amount' => ['nullable', 'string', 'max:30'],
         ]);
 
-        // Guard: the category must belong to the current user and be an expense group.
+        // Guard: the category must belong to the current user and be an expense category.
         $category = Category::forUser($request->user()->id)
             ->ofType('expense')
             ->whereKey($data['category_id'])
             ->firstOrFail();
+
+        $back = redirect()->route('budgets.index', ['period' => $data['period']]);
+
+        if (! filled($data['amount'] ?? null)) {
+            $removed = Budget::forUser($request->user()->id)
+                ->forPeriod($data['period'])
+                ->where('category_id', $category->id)
+                ->delete();
+
+            return $back->with('status', $removed
+                ? 'Budget removed for '.$category->name.'.'
+                : 'No budget to remove for '.$category->name.'.');
+        }
 
         Budget::updateOrCreate(
             [
@@ -68,9 +84,7 @@ class BudgetController extends Controller
             ['amount' => Money::parse($data['amount'])]
         );
 
-        return redirect()
-            ->route('budgets.index', ['period' => $data['period']])
-            ->with('status', 'Budget saved for '.$category->name.'.');
+        return $back->with('status', 'Budget saved for '.$category->name.'.');
     }
 
     public function update(Request $request, Budget $budget): RedirectResponse

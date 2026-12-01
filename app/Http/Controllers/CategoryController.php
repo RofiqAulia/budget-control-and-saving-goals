@@ -136,8 +136,7 @@ class CategoryController extends Controller
                 'sort_order' => (int) Category::where('parent_id', $parent->id)->max('sort_order') + 1,
             ]);
 
-            return redirect()
-                ->route("{$type}.categories", ["created" => 1])
+            return $this->backTo($request, "{$type}.categories", ['created' => 1])
                 ->with('status', "Sub-category \"{$data['name']}\" added to {$parent->name}.");
         }
 
@@ -154,8 +153,7 @@ class CategoryController extends Controller
             'sort_order' => (int) Category::forUser($request->user()->id)->ofType($type)->roots()->max('sort_order') + 1,
         ]);
 
-        return redirect()
-            ->route("{$type}.categories", ["created" => 1])
+        return $this->backTo($request, "{$type}.categories", ['created' => 1])
             ->with('status', "Group \"{$data['name']}\" created.");
     }
 
@@ -193,8 +191,7 @@ class CategoryController extends Controller
             'color' => $isGroup ? (($data['color'] ?? null) ?: $category->color) : $category->color,
         ]);
 
-        return redirect()
-            ->route("{$type}.categories")
+        return $this->backTo($request, "{$type}.categories")
             ->with('status', "\"{$data['name']}\" updated.");
     }
 
@@ -212,7 +209,25 @@ class CategoryController extends Controller
             ? "Group \"{$name}\" and its {$children} sub-categories were deleted. Existing transactions were kept as uncategorised."
             : "\"{$name}\" was deleted. Existing transactions were kept as uncategorised.";
 
-        return redirect()->route("{$type}.categories")->with('status', $message);
+        return $this->backTo($request, "{$type}.categories")->with('status', $message);
+    }
+
+    /**
+     * Category management is also reachable from the budgeting page, which needs
+     * to stay put after a save. Only that one destination may be requested.
+     */
+    private function backTo(Request $request, string $default, array $params = []): RedirectResponse
+    {
+        if ((string) $request->input('_redirect') === 'budgets.index') {
+            $period = (string) $request->input('_redirect_period', '');
+
+            return redirect()->route(
+                'budgets.index',
+                preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period) ? ['period' => $period] : []
+            );
+        }
+
+        return redirect()->route($default, $params);
     }
 
     /**
