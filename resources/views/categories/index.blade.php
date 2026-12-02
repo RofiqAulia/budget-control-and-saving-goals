@@ -20,7 +20,7 @@
                 <thead>
                     <tr>
                         <th class="th">Category</th>
-                        <th class="th w-44">Group</th>
+                        <th class="th hidden w-44 sm:table-cell">Group</th>
                         <th class="th w-32 text-right">This month</th>
                         <th class="th w-24"></th>
                     </tr>
@@ -38,7 +38,7 @@
                                         <span class="chip ml-1">{{ $row['children'] }}</span>
                                     </div>
                                 </td>
-                                <td class="td text-[11px] text-faint">—</td>
+                                <td class="td hidden text-[11px] text-faint sm:table-cell">—</td>
                                 <td class="td num text-right font-medium">@money($row['total'])</td>
                                 <td class="td">
                                     <div class="flex items-center justify-end gap-0.5">
@@ -72,7 +72,7 @@
                                     <span class="pl-4 text-faint">·</span>
                                     <span class="ml-1">{{ $category->name }}</span>
                                 </td>
-                                <td class="td text-[11px] text-muted">{{ $row['parent']?->name ?? '—' }}</td>
+                                <td class="td hidden text-[11px] text-muted sm:table-cell">{{ $row['parent']?->name ?? '—' }}</td>
                                 <td class="td num text-right text-muted">@money($row['total'])</td>
                                 <td class="td">
                                     <div class="flex items-center justify-end gap-0.5">

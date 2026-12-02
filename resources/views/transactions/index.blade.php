@@ -35,11 +35,11 @@
                 <span id="tx-count" class="num text-[10px] text-faint">({{ $transactions->total() }})</span>
             </div>
 
-            <form id="tx-filters" method="GET" action="{{ route($type.'.index') }}" class="ml-auto flex flex-wrap items-center gap-1.5">
+            <form id="tx-filters" method="GET" action="{{ route($type.'.index') }}" class="flex w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto">
                 <input type="hidden" name="period" value="{{ $hasPeriod ? $period : '' }}">
 
                 <input name="q" value="{{ request('q') }}" autocomplete="off"
-                       placeholder="Search all columns…" class="field w-52 py-[3px] text-[11px]">
+                       placeholder="Search all columns…" class="field w-full py-[3px] text-[11px] sm:w-52">
 
                 <select name="category" class="field w-auto cursor-pointer py-[3px] text-[11px]">
                     <option value="">All categories</option>

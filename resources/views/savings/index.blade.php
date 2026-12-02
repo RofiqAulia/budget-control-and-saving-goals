@@ -85,9 +85,9 @@
                     <tr>
                         <th class="th">Goal</th>
                         <th class="th text-right">Saved</th>
-                        <th class="th text-right">Target</th>
-                        <th class="th text-right">Left</th>
-                        <th class="th w-32">Progress</th>
+                        <th class="th hidden text-right sm:table-cell">Target</th>
+                        <th class="th hidden text-right sm:table-cell">Left</th>
+                        <th class="th hidden w-32 sm:table-cell">Progress</th>
                         <th class="th w-32 text-right">Update saved</th>
                         <th class="th w-8"></th>
                     </tr>
@@ -106,11 +106,14 @@
                                     {{ $goal->target_date ? 'target '.$goal->target_date->format('M Y') : 'no deadline' }}
                                     @if ($goal->note) · {{ $goal->note }} @endif
                                 </p>
+                                <p class="num mt-0.5 text-[10px] text-faint sm:hidden">
+                                    {{ $goal->progress_percent }}% funded
+                                </p>
                             </td>
                             <td class="td num text-right font-medium">@money($goal->saved_amount)</td>
-                            <td class="td num text-right text-muted">@money($goal->target_amount)</td>
-                            <td class="td num text-right text-muted">@money($goal->remaining)</td>
-                            <td class="td">
+                            <td class="td hidden num text-right text-muted sm:table-cell">@money($goal->target_amount)</td>
+                            <td class="td hidden num text-right text-muted sm:table-cell">@money($goal->remaining)</td>
+                            <td class="td hidden sm:table-cell">
                                 <div class="flex items-center gap-1.5">
                                     <div class="bar flex-1"><span style="width: {{ $goal->progress_percent }}%; {{ $goal->is_completed ? 'background:#0f6e56' : '' }}"></span></div>
                                     <span class="num w-9 shrink-0 text-right text-[10px] text-muted">{{ $goal->progress_percent }}%</span>

@@ -27,7 +27,7 @@
     </div>
 
     <div class="mt-3 grid gap-3 lg:grid-cols-3">
-        <div class="panel lg:col-span-2">
+        <div class="panel min-w-0 lg:col-span-2">
             <div class="panel-head">
                 <h2 class="text-[12px] font-medium">Payoff projection</h2>
                 <span class="num text-[10px] text-faint">
@@ -54,7 +54,7 @@
             </p>
         </div>
 
-        <div class="panel">
+        <div class="panel min-w-0">
             <div class="panel-head">
                 <h2 class="text-[12px] font-medium">Composition</h2>
                 <span class="num text-[10px] text-faint">{{ $composition->count() }}</span>
@@ -93,11 +93,11 @@
                 <thead>
                     <tr>
                         <th class="th">Name</th>
-                        <th class="th w-24">Type</th>
+                        <th class="th w-24 hidden sm:table-cell">Type</th>
                         <th class="th w-32 text-right">Remaining</th>
                         <th class="th w-32">Progress</th>
-                        <th class="th w-28 text-right">Min / month</th>
-                        <th class="th w-28">Due</th>
+                        <th class="th w-28 text-right hidden sm:table-cell">Min / month</th>
+                        <th class="th w-28 hidden sm:table-cell">Due</th>
                         <th class="th w-24"></th>
                     </tr>
                 </thead>
@@ -107,11 +107,14 @@
                         <tr class="row-hover {{ $debt->is_settled ? 'opacity-50' : '' }}">
                             <td class="td">
                                 <p class="font-medium">{{ $debt->name }}</p>
+                                @if ($debt->is_receivable)
+                                    <span class="chip mt-0.5 sm:hidden">Receivable</span>
+                                @endif
                                 @if ($debt->note)
                                     <p class="max-w-[240px] truncate text-[10px] text-faint">{{ $debt->note }}</p>
                                 @endif
                             </td>
-                            <td class="td">
+                            <td class="td hidden sm:table-cell">
                                 <span class="chip">{{ $debt->is_receivable ? 'Receivable' : 'Debt' }}</span>
                             </td>
                             <td class="td num text-right font-medium {{ $debt->is_receivable ? 'text-pos' : '' }}">
@@ -125,14 +128,14 @@
                                     <span class="num text-[10px] text-faint">{{ $debt->progress_percent }}%</span>
                                 </div>
                             </td>
-                            <td class="td num text-right text-[11px] text-muted">
+                            <td class="td hidden num text-right text-[11px] text-muted sm:table-cell">
                                 @if ($debt->minimum_payment)
                                     @money($debt->minimum_payment)
                                 @else
                                     —
                                 @endif
                             </td>
-                            <td class="td num text-[11px] {{ $overdue ? 'text-neg' : 'text-muted' }}">
+                            <td class="td hidden num text-[11px] sm:table-cell {{ $overdue ? 'text-neg' : 'text-muted' }}">
                                 {{ $debt->due_date ? $debt->due_date->format('d/m/Y') : '—' }}
                             </td>
                             <td class="td">

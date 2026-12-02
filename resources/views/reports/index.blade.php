@@ -7,8 +7,10 @@
         <form method="POST" action="{{ route('reports.sync') }}">
             @csrf
             <input type="hidden" name="period" value="{{ $period }}">
-            <button class="btn btn-primary">
-                <x-icon name="sheets" class="h-3 w-3" /> Sync all to Sheets
+            <button class="btn btn-primary whitespace-nowrap">
+                <x-icon name="sheets" class="h-3 w-3" />
+                <span class="hidden sm:inline">Sync all to Sheets</span>
+                <span class="sm:hidden">Sync</span>
             </button>
         </form>
     </x-slot:actions>
@@ -17,21 +19,21 @@
         <div class="grid grid-cols-3 divide-x divide-line">
             <div class="p-3">
                 <p class="lbl">Total income</p>
-                <p class="num mt-1 text-[17px] font-medium text-pos">@money($incomeTotal)</p>
+                <p class="num mt-1 text-[14px] font-medium leading-tight sm:text-[17px] text-pos">@money($incomeTotal)</p>
             </div>
             <div class="p-3">
                 <p class="lbl">Total expense</p>
-                <p class="num mt-1 text-[17px] font-medium text-neg">@money($expenseTotal)</p>
+                <p class="num mt-1 text-[14px] font-medium leading-tight sm:text-[17px] text-neg">@money($expenseTotal)</p>
             </div>
             <div class="p-3">
                 <p class="lbl">Net</p>
-                <p class="num mt-1 text-[17px] font-medium {{ $summary['net'] >= 0 ? 'text-ink' : 'text-neg' }}">@money($summary['net'])</p>
+                <p class="num mt-1 text-[14px] font-medium leading-tight sm:text-[17px] {{ $summary['net'] >= 0 ? 'text-ink' : 'text-neg' }}">@money($summary['net'])</p>
             </div>
         </div>
     </div>
 
     <div class="mt-3 grid items-start gap-3 lg:grid-cols-4">
-        <div class="panel lg:col-span-3">
+        <div class="panel min-w-0 lg:col-span-3">
             <div class="panel-head">
                 <h2 class="text-[12px] font-medium">Monthly report</h2>
                 <div class="flex items-center gap-2 text-[10px] text-faint">
@@ -42,14 +44,15 @@
             </div>
 
             <div class="overflow-x-auto">
+                {{-- Type and Group total are dropped on phones so the amount column stays on screen. --}}
                 <table class="w-full">
                     <thead>
                         <tr>
-                            <th class="th w-20">Type</th>
-                            <th class="th w-40">Group</th>
+                            <th class="th hidden w-20 sm:table-cell">Type</th>
+                            <th class="th w-28 sm:w-40">Group</th>
                             <th class="th">Category</th>
                             <th class="th text-right">Amount</th>
-                            <th class="th text-right">Group total</th>
+                            <th class="th hidden text-right sm:table-cell">Group total</th>
                         </tr>
                     </thead>
 
@@ -66,22 +69,22 @@
 
                                 @if (empty($children))
                                     <tr class="row-hover">
-                                        <td class="td text-[10px] text-faint">{{ $loop->first ? $section['label'] : '' }}</td>
+                                        <td class="td hidden text-[10px] text-faint sm:table-cell">{{ $loop->first ? $section['label'] : '' }}</td>
                                         <td class="td">{{ $group['group']->name }}</td>
                                         <td class="td text-faint">—</td>
                                         <td class="td num text-right text-faint">—</td>
-                                        <td class="td num text-right text-muted">{{ $group['total'] > 0 ? \App\Support\Money::format($group['total'], false) : '—' }}</td>
+                                        <td class="td hidden num text-right text-muted sm:table-cell">{{ $group['total'] > 0 ? \App\Support\Money::format($group['total'], false) : '—' }}</td>
                                     </tr>
                                 @else
                                     @foreach ($children as $child)
                                         <tr class="row-hover">
-                                            <td class="td text-[10px] text-faint">{{ $loop->parent->first && $loop->first ? $section['label'] : '' }}</td>
+                                            <td class="td hidden text-[10px] text-faint sm:table-cell">{{ $loop->parent->first && $loop->first ? $section['label'] : '' }}</td>
                                             <td class="td text-muted">{{ $loop->first ? $group['group']->name : '' }}</td>
                                             <td class="td">{{ $child['name'] }}</td>
                                             <td class="td num text-right {{ $child['amount'] > 0 ? '' : 'text-faint' }}">
                                                 {{ $child['amount'] > 0 ? \App\Support\Money::format($child['amount'], false) : '—' }}
                                             </td>
-                                            <td class="td num text-right font-medium">
+                                            <td class="td hidden num text-right font-medium sm:table-cell">
                                                 {{ $loop->first ? \App\Support\Money::format($group['total'], false) : '' }}
                                             </td>
                                         </tr>
@@ -89,7 +92,7 @@
                                 @endif
                             @endforeach
 
-                            <tr class="border-y border-line-strong bg-canvas">
+                            <tr class="hidden border-y border-line-strong bg-canvas sm:table-row">
                                 <td colspan="3" class="px-2.5 py-[4px] text-right">
                                     <span class="lbl">{{ $section['label'] }} total</span>
                                 </td>
@@ -97,15 +100,31 @@
                                     @money($section['total'])
                                 </td>
                             </tr>
+                            <tr class="border-y border-line-strong bg-canvas sm:hidden">
+                                <td colspan="2" class="px-2.5 py-[4px] text-right">
+                                    <span class="lbl">{{ $section['label'] }} total</span>
+                                </td>
+                                <td class="num px-2.5 py-[4px] text-right text-[12px] font-medium {{ $section['tone'] === 'pos' ? 'text-pos' : 'text-neg' }}">
+                                    @money($section['total'])
+                                </td>
+                            </tr>
                         </tbody>
                     @endforeach
 
                     <tfoot>
-                        <tr class="bg-white">
+                        <tr class="hidden bg-white sm:table-row">
                             <td colspan="3" class="px-2.5 py-[6px] text-right">
                                 <span class="lbl">Net</span>
                             </td>
                             <td colspan="2" class="num px-2.5 py-[6px] text-right text-[14px] font-medium {{ $summary['net'] >= 0 ? 'text-ink' : 'text-neg' }}">
+                                @money($summary['net'])
+                            </td>
+                        </tr>
+                        <tr class="bg-white sm:hidden">
+                            <td colspan="2" class="px-2.5 py-[6px] text-right">
+                                <span class="lbl">Net</span>
+                            </td>
+                            <td class="num px-2.5 py-[6px] text-right text-[14px] font-medium {{ $summary['net'] >= 0 ? 'text-ink' : 'text-neg' }}">
                                 @money($summary['net'])
                             </td>
                         </tr>

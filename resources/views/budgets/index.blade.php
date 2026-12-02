@@ -38,17 +38,17 @@
         <div class="grid grid-cols-3 divide-x divide-line">
             <div class="p-3">
                 <p class="lbl">Planned</p>
-                <p class="num mt-1 text-[17px] font-medium">@money($totalBudget)</p>
+                <p class="num mt-1 text-[14px] font-medium leading-tight sm:text-[17px]">@money($totalBudget)</p>
                 <p class="mt-0.5 text-[10px] text-faint">{{ $plannedGroups }} of {{ $allGroups }} groups planned</p>
             </div>
             <div class="p-3">
                 <p class="lbl">Spent</p>
-                <p class="num mt-1 text-[17px] font-medium text-neg">@money($totalSpent)</p>
+                <p class="num mt-1 text-[14px] font-medium leading-tight sm:text-[17px] text-neg">@money($totalSpent)</p>
                 <p class="mt-0.5 text-[10px] text-faint">in planned groups</p>
             </div>
             <div class="p-3">
                 <p class="lbl">{{ $remaining >= 0 ? 'Remaining' : 'Over budget' }}</p>
-                <p class="num mt-1 text-[17px] font-medium {{ $remaining >= 0 ? 'text-pos' : 'text-neg' }}">@money(abs($remaining))</p>
+                <p class="num mt-1 text-[14px] font-medium leading-tight sm:text-[17px] {{ $remaining >= 0 ? 'text-pos' : 'text-neg' }}">@money(abs($remaining))</p>
                 <p class="mt-0.5 text-[10px] text-faint">{{ $usedPct }}% of plan used</p>
             </div>
         </div>
@@ -79,7 +79,97 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile: one card per category, because six controls per row cannot fit 390px. --}}
+        <div class="divide-y divide-[#edf0f3] sm:hidden">
+            @forelse ($rows as $item)
+                @php
+                    $row = $item['row'];
+                    $category = $row['category'];
+                    $isGroup = $item['isGroup'];
+                    $limit = $row['amount'];
+                @endphp
+
+                <div class="px-3 py-2 {{ $isGroup ? 'bg-canvas/60' : 'pl-6' }}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                @if ($isGroup)
+                                    <span class="h-2 w-2 shrink-0" style="background: {{ $category->color ?: '#185fa5' }}"></span>
+                                @endif
+                                <span class="truncate {{ $isGroup ? 'font-medium' : 'text-muted' }}">{{ $category->name }}</span>
+                                @if ($isGroup)
+                                    <span class="chip shrink-0">{{ count($row['children']) }}</span>
+                                @endif
+                                @if ($row['derived'])
+                                    <span class="shrink-0 text-[10px] text-faint">auto</span>
+                                @endif
+                                @if ($isGroup && $row['over_allocated'])
+                                    <span class="chip shrink-0 border-[#854f0b]/40 text-[#854f0b]">over</span>
+                                @endif
+                            </div>
+                            <p class="num mt-0.5 text-[10px] text-faint">
+                                Spent @money($row['spent'])
+                                @if ($limit !== null && $limit > 0)
+                                    · <span class="{{ $row['over'] ? 'text-neg' : '' }}">{{ $row['percent'] }}%</span>
+                                @elseif ($limit === null)
+                                    · not budgeted
+                                @endif
+                            </p>
+                        </div>
+
+                        <div class="flex shrink-0 items-center gap-0.5">
+                            @if ($isGroup)
+                                <button type="button" onclick="openCatModal(this)" data-parent="{{ $category->id }}"
+                                        class="p-1 text-faint transition hover:text-accent" title="Add sub-category">
+                                    <x-icon name="plus" class="h-4 w-4" />
+                                </button>
+                            @endif
+                            <button type="button" onclick="openCatModal(this)"
+                                    data-id="{{ $category->id }}"
+                                    data-action="{{ route('expense.categories.update', $category) }}"
+                                    data-name="{{ $category->name }}"
+                                    data-parent="{{ $category->parent_id }}"
+                                    data-group="{{ $isGroup ? '1' : '0' }}"
+                                    data-color="{{ $category->color }}"
+                                    class="p-1 text-faint transition hover:text-accent" title="Edit">
+                                <x-icon name="edit" class="h-4 w-4" />
+                            </button>
+                            <form method="POST" action="{{ route('expense.categories.destroy', $category) }}"
+                                  onsubmit="event.preventDefault(); askConfirm(this, '{{ $isGroup ? 'Delete this group and all its sub-categories? Transactions are kept as uncategorised.' : 'Delete this sub-category? Transactions are kept as uncategorised.' }}', { danger: true, label: 'Delete' })">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="_redirect" value="budgets.index">
+                                <input type="hidden" name="_redirect_period" value="{{ $period }}">
+                                <button class="p-1 text-faint transition hover:text-neg" title="Delete">
+                                    <x-icon name="trash" class="h-4 w-4" />
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{{ route('budgets.store') }}" class="mt-1.5 flex items-center gap-1">
+                        @csrf
+                        <input type="hidden" name="category_id" value="{{ $category->id }}">
+                        <input type="hidden" name="period" value="{{ $period }}">
+                        <span class="lbl shrink-0">Limit</span>
+                        <input name="amount" inputmode="numeric" placeholder="—"
+                               value="{{ $limit !== null ? number_format((float) $limit, 0, ',', '.') : '' }}"
+                               class="field num min-w-0 flex-1 py-[3px] text-right text-[11px]">
+                        <button class="btn shrink-0 px-2 py-[3px]">Save</button>
+                    </form>
+                </div>
+            @empty
+                <div class="px-4 py-10 text-center">
+                    <p class="text-[12px] font-medium">No expense categories yet</p>
+                    <p class="mt-0.5 text-[11px] text-faint">Create a group first, then add sub-categories and give each one a limit.</p>
+                    <button type="button" onclick="openCatModal()" class="btn btn-primary mt-2">
+                        <x-icon name="plus" class="h-3 w-3" /> Add category
+                    </button>
+                </div>
+            @endforelse
+        </div>
+
+        <div class="hidden overflow-x-auto sm:block">
             <table class="w-full">
                 <thead>
                     <tr>

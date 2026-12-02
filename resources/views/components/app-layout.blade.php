@@ -175,8 +175,9 @@
             </div>
         </header>
 
-        {{-- Children must never shrink: a flex column would otherwise squash short panels when the page is tall. --}}
-        <main class="flex flex-1 flex-col px-3 py-3 sm:px-4 [&>*]:shrink-0">
+        {{-- Children must never shrink: a flex column would otherwise squash short panels when the page is tall.
+             min-w-0 keeps a wide table from widening the whole page; it scrolls inside its own wrapper instead. --}}
+        <main class="flex min-w-0 flex-1 flex-col px-3 py-3 sm:px-4 [&>*]:shrink-0">
             @if ($errors->any())
                 <div class="mb-2 border border-neg/40 bg-neg-soft px-2.5 py-1.5 text-[11px] text-neg">
                     <p class="font-medium">Please fix the following:</p>
@@ -243,6 +244,13 @@
         sidebar.classList.toggle('-translate-x-full', open);
         overlay.classList.toggle('hidden', open);
     }
+
+    // On mobile the drawer covers the page, so tapping a link should close it.
+    document.querySelectorAll('#sidebar a').forEach((link) => {
+        link.addEventListener('click', () => {
+            if (window.innerWidth < 1024) toggleSidebar();
+        });
+    });
 
     function syncCollapseIcon() {
         const sidebar = document.getElementById('sidebar');

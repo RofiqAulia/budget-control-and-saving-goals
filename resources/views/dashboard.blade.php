@@ -59,7 +59,8 @@
                         <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-accent"></span>Net</span>
                     </div>
                 </div>
-                <div class="relative flex-1">
+                {{-- min-h keeps the chart readable when the panel is stacked on mobile --}}
+                <div class="relative min-h-[220px] flex-1">
                     <div class="absolute inset-3">
                         <canvas id="cashflowChart"></canvas>
                     </div>
@@ -169,34 +170,36 @@
                 <h2 class="text-[12px] font-medium">Recent activity</h2>
                 <a href="{{ route('reports.index') }}" class="text-[10px] text-accent hover:underline">Report</a>
             </div>
-            <table class="w-full">
-                <thead>
-                    <tr>
-                        <th class="th w-20">Date</th>
-                        <th class="th">Category</th>
-                        <th class="th hidden sm:table-cell">Group</th>
-                        <th class="th hidden md:table-cell">Note</th>
-                        <th class="th hidden md:table-cell w-20">Source</th>
-                        <th class="th text-right">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($recent as $tx)
-                        <tr class="row-hover">
-                            <td class="td num whitespace-nowrap text-[11px] text-muted">{{ $tx->date->format('d/m/Y') }}</td>
-                            <td class="td font-medium">{{ $tx->category?->name ?? 'Uncategorised' }}</td>
-                            <td class="td hidden text-[11px] text-muted sm:table-cell">{{ $tx->category?->parent?->name ?? '—' }}</td>
-                            <td class="td hidden max-w-[280px] truncate text-[11px] text-muted md:table-cell">{{ $tx->description ?: '—' }}</td>
-                            <td class="td hidden md:table-cell"><span class="chip">{{ $tx->source }}</span></td>
-                            <td class="td num text-right font-medium {{ $tx->type === 'income' ? 'text-pos' : 'text-ink' }}">
-                                {{ $tx->type === 'income' ? '+' : '−' }}@money($tx->amount)
-                            </td>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr>
+                            <th class="th w-20">Date</th>
+                            <th class="th">Category</th>
+                            <th class="th hidden sm:table-cell">Group</th>
+                            <th class="th hidden md:table-cell">Note</th>
+                            <th class="th hidden md:table-cell w-20">Source</th>
+                            <th class="th text-right">Amount</th>
                         </tr>
-                    @empty
-                        <tr><td colspan="6" class="py-8 text-center text-[11px] text-faint">No transactions yet.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @forelse ($recent as $tx)
+                            <tr class="row-hover">
+                                <td class="td num whitespace-nowrap text-[11px] text-muted">{{ $tx->date->format('d/m/Y') }}</td>
+                                <td class="td font-medium">{{ $tx->category?->name ?? 'Uncategorised' }}</td>
+                                <td class="td hidden text-[11px] text-muted sm:table-cell">{{ $tx->category?->parent?->name ?? '—' }}</td>
+                                <td class="td hidden max-w-[280px] truncate text-[11px] text-muted md:table-cell">{{ $tx->description ?: '—' }}</td>
+                                <td class="td hidden md:table-cell"><span class="chip">{{ $tx->source }}</span></td>
+                                <td class="td num text-right font-medium {{ $tx->type === 'income' ? 'text-pos' : 'text-ink' }}">
+                                    {{ $tx->type === 'income' ? '+' : '−' }}@money($tx->amount)
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="py-8 text-center text-[11px] text-faint">No transactions yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         {{-- Six-month ledger: fills the lower viewport with data worth reading --}}
@@ -216,47 +219,49 @@
                 $maxNet = $ledger->max('net') ?: 1;
             @endphp
 
-            <table class="w-full">
-                <thead>
-                    <tr>
-                        <th class="th">Month</th>
-                        <th class="th text-right">Income</th>
-                        <th class="th text-right">Expense</th>
-                        <th class="th text-right">Net</th>
-                        <th class="th text-right">Savings rate</th>
-                        <th class="th w-28">Net trend</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($ledger as $row)
-                        @php $share = $maxNet > 0 ? max(3, round(($row['net'] / $maxNet) * 100)) : 3; @endphp
-                        <tr class="row-hover {{ $row['period'] === $lastPeriod ? 'bg-canvas' : '' }}">
-                            <td class="td num text-[11px] {{ $row['period'] === $lastPeriod ? 'font-medium' : 'text-muted' }}">
-                                {{ \Illuminate\Support\Carbon::parse($row['period'].'-01')->format('M Y') }}
-                            </td>
-                            <td class="td num text-right text-pos">@money($row['income'], false)</td>
-                            <td class="td num text-right text-neg">@money($row['expense'], false)</td>
-                            <td class="td num text-right font-medium {{ $row['net'] >= 0 ? 'text-ink' : 'text-neg' }}">@money($row['net'], false)</td>
-                            <td class="td num text-right text-muted">
-                                {{ $row['income'] > 0 ? number_format(($row['net'] / $row['income']) * 100, 1) : '0.0' }}%
-                            </td>
-                            <td class="td">
-                                <div class="bar"><span style="width: {{ min(100, $share) }}%; {{ $row['net'] < 0 ? 'background:#a32d2d' : '' }}"></span></div>
-                            </td>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr>
+                            <th class="th">Month</th>
+                            <th class="th text-right">Income</th>
+                            <th class="th text-right">Expense</th>
+                            <th class="th text-right">Net</th>
+                            <th class="th text-right">Savings rate</th>
+                            <th class="th hidden w-28 sm:table-cell">Net trend</th>
                         </tr>
-                    @endforeach
-                </tbody>
-                <tfoot>
-                    <tr class="border-t border-line-strong bg-canvas">
-                        <td class="td border-0 font-medium">6-month average</td>
-                        <td class="td num border-0 text-right font-medium">@money($avgIncome, false)</td>
-                        <td class="td num border-0 text-right font-medium">@money($avgExpense, false)</td>
-                        <td class="td num border-0 text-right font-medium">@money($avgNet, false)</td>
-                        <td class="td num border-0 text-right font-medium">{{ $avgRate }}%</td>
-                        <td class="td border-0"></td>
-                    </tr>
-                </tfoot>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach ($ledger as $row)
+                            @php $share = $maxNet > 0 ? max(3, round(($row['net'] / $maxNet) * 100)) : 3; @endphp
+                            <tr class="row-hover {{ $row['period'] === $lastPeriod ? 'bg-canvas' : '' }}">
+                                <td class="td num whitespace-nowrap text-[11px] {{ $row['period'] === $lastPeriod ? 'font-medium' : 'text-muted' }}">
+                                    {{ \Illuminate\Support\Carbon::parse($row['period'].'-01')->format('M Y') }}
+                                </td>
+                                <td class="td num text-right text-pos">@money($row['income'], false)</td>
+                                <td class="td num text-right text-neg">@money($row['expense'], false)</td>
+                                <td class="td num text-right font-medium {{ $row['net'] >= 0 ? 'text-ink' : 'text-neg' }}">@money($row['net'], false)</td>
+                                <td class="td num text-right text-muted">
+                                    {{ $row['income'] > 0 ? number_format(($row['net'] / $row['income']) * 100, 1) : '0.0' }}%
+                                </td>
+                                <td class="td hidden sm:table-cell">
+                                    <div class="bar"><span style="width: {{ min(100, $share) }}%; {{ $row['net'] < 0 ? 'background:#a32d2d' : '' }}"></span></div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t border-line-strong bg-canvas">
+                            <td class="td border-0 font-medium">6-month average</td>
+                            <td class="td num border-0 text-right font-medium">@money($avgIncome, false)</td>
+                            <td class="td num border-0 text-right font-medium">@money($avgExpense, false)</td>
+                            <td class="td num border-0 text-right font-medium">@money($avgNet, false)</td>
+                            <td class="td num border-0 text-right font-medium">{{ $avgRate }}%</td>
+                            <td class="td hidden border-0 sm:table-cell"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         </div>
     </div>
 
